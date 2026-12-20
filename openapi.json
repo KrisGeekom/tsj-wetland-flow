@@ -1,0 +1,610 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TSJ WETLAND FLOW CLOUD",
+    "version": "1.0.0",
+    "description": "Free asynchronous pilot for mapped wetland habitat screening in England. No current soil moisture or flood assessment. Coordinates stored until next bridge poll after 48h, possibly longer if offline. Job IDs grant access; do not submit sensitive locations. Shared limit 50 accepted jobs per UTC day."
+  },
+  "servers": [
+    {
+      "url": "https://tsj-wetland-flow.19christof71.workers.dev"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getService",
+        "responses": {
+          "200": {
+            "description": "Service description",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Bridge status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "operationId": "getStats",
+        "responses": {
+          "200": {
+            "description": "Aggregate counters, includes tests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "post": {
+        "operationId": "submitWetlandAnalysis",
+        "description": "Submit once for an actual requested analysis. One shared quota slot; do not retry ambiguous submissions automatically.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobInput"
+              },
+              "example": {
+                "lat": 52.65,
+                "lon": 1.55,
+                "radius_m": 1000
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted; poll in at least 20 seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "JSON required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quota or queue full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{id}": {
+      "get": {
+        "operationId": "getWetlandAnalysis",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Private job capability; do not publish."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Done"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Failed"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Pending; wait 20s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "expired"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Coordinate": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": 49.7,
+            "maximum": 56
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -6.5,
+            "maximum": 2.1
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ]
+      },
+      "JobInput": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": 49.7,
+            "maximum": 56
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -6.5,
+            "maximum": 2.1
+          },
+          "radius_m": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 2000
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "radius_m"
+        ],
+        "additionalProperties": false
+      },
+      "Result": {
+        "type": "object",
+        "properties": {
+          "coordinate": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "radius_m": {
+            "type": "integer"
+          },
+          "analysis_area_ha": {
+            "type": "number",
+            "minimum": 0
+          },
+          "mapped_wetland_area_ha": {
+            "type": "number",
+            "minimum": 0
+          },
+          "mapped_wetland_share_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "point_mapped": {
+            "type": "boolean"
+          },
+          "point_habitats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "intersecting_polygons": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "candidate_polygons": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "repaired_geometries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "habitats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "area_ha": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "code",
+                "area_ha"
+              ]
+            }
+          },
+          "observed_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "object",
+            "properties": {
+              "data_edit_utc": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "schema_edit_utc": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "data_edit_utc",
+              "schema_edit_utc"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "format": "uri"
+          },
+          "license": {
+            "type": "string",
+            "format": "uri"
+          },
+          "metadata": {
+            "type": "string",
+            "format": "uri"
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "limitations": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "coordinate",
+          "radius_m",
+          "analysis_area_ha",
+          "mapped_wetland_area_ha",
+          "mapped_wetland_share_pct",
+          "point_mapped",
+          "point_habitats",
+          "intersecting_polygons",
+          "candidate_polygons",
+          "repaired_geometries",
+          "versions",
+          "habitats",
+          "observed_utc",
+          "revision",
+          "source",
+          "license",
+          "metadata",
+          "attribution",
+          "limitations"
+        ]
+      },
+      "Queued": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running"
+            ]
+          },
+          "poll_after_seconds": {
+            "type": "integer"
+          },
+          "expires_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "poll_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "poll_after_seconds",
+          "expires_utc"
+        ]
+      },
+      "Done": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done"
+            ]
+          },
+          "completed_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "completed_utc",
+          "result"
+        ]
+      },
+      "Failed": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "failed"
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "error"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "bridge_online": {
+            "type": "boolean"
+          },
+          "last_poll_utc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "processing": {
+            "type": "boolean"
+          },
+          "queue_accepting": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Stats": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "today": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "all_time": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "daily_limit": {
+            "type": "integer"
+          },
+          "meaning": {
+            "type": "string"
+          }
+        }
+      },
+      "Counts": {
+        "type": "object",
+        "properties": {
+          "submitted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "delivered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "submitted",
+          "delivered",
+          "failed"
+        ]
+      }
+    }
+  }
+}
