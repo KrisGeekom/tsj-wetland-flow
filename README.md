@@ -1,5 +1,5 @@
 # TSJ WETLAND FLOW — England
-Independent public API and agent skill for point-and-radius analysis of selected mapped wetland habitats in England. Free pilot, no API key. This is a mapped habitat screening service, not a soil-moisture sensor or flood risk product.
+Independent public API and agent skill for national registry statistics and point-and-radius analysis of selected mapped wetland habitats in England. Free pilot, no API key. This is a mapped habitat screening service, not a soil-moisture sensor or flood risk product.
 
 ## API
 Base URL: https://tsj-wetland-flow.19christof71.workers.dev
@@ -8,7 +8,11 @@ Base URL: https://tsj-wetland-flow.19christof71.workers.dev
 |---|---|---|
 | GET | / | Service information |
 | GET | /health | Bridge status |
-| GET | /stats | Aggregate submission and completion counts |
+| GET | /stats | V2 aggregate submission and completion counts |
+| GET | /register/summary | V1 national record count and summed source area |
+| GET | /register/habitats | V1 statistics for nine habitat classes |
+| GET | /register/revision | V1 data revision and freshness |
+| GET | /register/stats | V1 report delivery counts |
 | POST | /jobs | Submit WGS84 lat, lon, radius_m (100–2000 m) |
 | GET | /jobs/{id} | Retrieve status and completed result |
 
@@ -17,7 +21,42 @@ Base URL: https://tsj-wetland-flow.19christof71.workers.dev
 - [Health](https://tsj-wetland-flow.19christof71.workers.dev/health)
 - [Stats](https://tsj-wetland-flow.19christof71.workers.dev/stats)
 
-## Example — command line
+## V1 — instant reports (no coordinates or job required)
+
+- [England summary](https://tsj-wetland-flow.19christof71.workers.dev/register/summary)
+- [Habitat statistics](https://tsj-wetland-flow.19christof71.workers.dev/register/habitats)
+- [Source revision](https://tsj-wetland-flow.19christof71.workers.dev/register/revision)
+- [Report counters](https://tsj-wetland-flow.19christof71.workers.dev/register/stats)
+
+These reports return the latest successfully published national snapshot. No analysis queue or spatial job slot is used. The last valid snapshot remains available while the bridge is offline. HTTP 503 means the snapshot or service is unavailable. Check `checked_utc`, `observed_utc` and `check_stale` (true when the most recent successful source check is older than 48 hours). Source revision and dataset version are not the date of field observation.
+
+`source_records` counts selected source records once. `record_area_ha` sums their source AreaHa values, **not a union of geometries**. Mixed records are included in full; the nine habitat class totals can overlap and must not be added to estimate unique area. Preserve the source attribution and limitations. No current wetness or flood inference.
+
+Example:
+```sh
+curl 'https://tsj-wetland-flow.19christof71.workers.dev/register/summary'
+```
+
+Counters: V1 `/register/stats` counts generated successful reports (including tests); V2 `/stats` counts completed stored analyses. Neither counter measures unique people, payments or verified consumption. Reading counters does not increment report counts.
+
+## MCP
+
+Remote streamable HTTP: `https://tsj-data-mcp.19christof71.workers.dev/mcp`
+
+Registry name: `io.github.KrisGeekom/tsj-data-mcp`, version 1.1.0.
+
+| Tool | Purpose |
+|---|---|
+| wetland_england_summary | National register summary |
+| wetland_habitat_stats | National habitat class totals |
+| wetland_revision | Register revision and check freshness |
+| wetland_health | V2 bridge status |
+| wetland_submit | V2 submit a consented point-and-radius job |
+| wetland_job_status | V2 poll existing private job |
+
+The first three tools accept an empty arguments object. Do not call the spatial tools for national statistics.
+
+## V2 — Example — command line
 Submit only when an analysis is needed; this consumes one shared daily pilot slot.
 
 ```sh

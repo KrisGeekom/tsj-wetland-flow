@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TSJ WETLAND FLOW CLOUD",
-    "version": "1.0.0",
-    "description": "Free asynchronous pilot for mapped wetland habitat screening in England. No current soil moisture or flood assessment. Coordinates stored until next bridge poll after 48h, possibly longer if offline. Job IDs grant access; do not submit sensitive locations. Shared limit 50 accepted jobs per UTC day."
+    "version": "1.1.0",
+    "description": "Free pilot: instant national mapped wetland habitat registry reports and asynchronous point-and-radius screening in England. National record areas are source AreaHa sums, not geometric unions. No current soil moisture or flood assessment. Spatial job coordinates stored until next bridge poll after 48h, possibly longer if offline. Job IDs grant access; do not submit sensitive locations. Shared limit 50 accepted spatial jobs per UTC day."
   },
   "servers": [
     {
@@ -60,7 +60,7 @@
         "operationId": "getStats",
         "responses": {
           "200": {
-            "description": "Aggregate counters, includes tests",
+            "description": "V2 spatial job counters, includes tests",
             "content": {
               "application/json": {
                 "schema": {
@@ -252,6 +252,118 @@
           },
           "503": {
             "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/register/summary": {
+      "get": {
+        "operationId": "getWetlandEnglandSummary",
+        "description": "National record count and summed source AreaHa (not a union). No parameters; does not consume a spatial job slot.",
+        "responses": {
+          "200": {
+            "description": "National record count and summed source AreaHa (not a union)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterSummary"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable or no published snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/register/habitats": {
+      "get": {
+        "operationId": "getWetlandHabitatStats",
+        "description": "Nine habitat class counts and area sums; classes overlap. No parameters; does not consume a spatial job slot.",
+        "responses": {
+          "200": {
+            "description": "Nine habitat class counts and area sums; classes overlap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterHabitats"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable or no published snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/register/revision": {
+      "get": {
+        "operationId": "getWetlandRevision",
+        "description": "Source revision and freshness. No parameters; does not consume a spatial job slot.",
+        "responses": {
+          "200": {
+            "description": "Source revision and freshness",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterBase"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable or no published snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/register/stats": {
+      "get": {
+        "operationId": "getWetlandRegisterStats",
+        "description": "Report delivery counts, including tests; not users or payments. No parameters; does not increment report counters.",
+        "responses": {
+          "200": {
+            "description": "Report delivery counts, including tests; not users or payments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterStats"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable or no published snapshot",
             "content": {
               "application/json": {
                 "schema": {
@@ -603,6 +715,272 @@
           "submitted",
           "delivered",
           "failed"
+        ]
+      },
+      "RegisterBase": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "const": "TSJ / WETLAND REGISTER"
+          },
+          "coverage": {
+            "const": "England"
+          },
+          "check_status": {
+            "enum": [
+              "SAVED",
+              "UNCHANGED"
+            ]
+          },
+          "checked_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observed_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "object",
+            "properties": {
+              "data_edit_utc": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "schema_edit_utc": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "data_edit_utc",
+              "schema_edit_utc"
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "source": {
+            "type": "string",
+            "format": "uri"
+          },
+          "license": {
+            "type": "string",
+            "format": "uri"
+          },
+          "metadata": {
+            "type": "string",
+            "format": "uri"
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "limitations": {
+            "type": "string"
+          },
+          "check_age_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "check_stale": {
+            "type": "boolean",
+            "description": "True when last successful source check is older than 48 hours"
+          }
+        },
+        "required": [
+          "service",
+          "coverage",
+          "check_status",
+          "checked_utc",
+          "observed_utc",
+          "revision",
+          "versions",
+          "content_sha256",
+          "source",
+          "license",
+          "metadata",
+          "attribution",
+          "limitations",
+          "check_age_seconds",
+          "check_stale"
+        ]
+      },
+      "RegisterSummary": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RegisterBase"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "source_records": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "record_area_ha": {
+                "type": "string",
+                "pattern": "^\\d{1,10}\\.\\d{2}$",
+                "description": "Sum of source AreaHa for selected records; not a geometric union"
+              }
+            },
+            "required": [
+              "source_records",
+              "record_area_ha"
+            ]
+          }
+        ]
+      },
+      "RegisterHabitat": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "records": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "area_ha": {
+            "type": "string",
+            "pattern": "^\\d{1,10}\\.\\d{2}$"
+          }
+        },
+        "required": [
+          "name",
+          "records",
+          "area_ha"
+        ]
+      },
+      "RegisterHabitats": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RegisterBase"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "class_totals": {
+                "type": "object",
+                "properties": {
+                  "BLBOG": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  },
+                  "CFPGM": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  },
+                  "SALTM": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  },
+                  "LFENS": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  },
+                  "LRBOG": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  },
+                  "RBEDS": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  },
+                  "SLAGO": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  },
+                  "UFFSW": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  },
+                  "MUDFL": {
+                    "$ref": "#/components/schemas/RegisterHabitat"
+                  }
+                },
+                "required": [
+                  "BLBOG",
+                  "CFPGM",
+                  "SALTM",
+                  "LFENS",
+                  "LRBOG",
+                  "RBEDS",
+                  "SLAGO",
+                  "UFFSW",
+                  "MUDFL"
+                ]
+              }
+            },
+            "required": [
+              "class_totals"
+            ]
+          }
+        ]
+      },
+      "RegisterCounts": {
+        "type": "object",
+        "properties": {
+          "all_time": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "today": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "all_time",
+          "today"
+        ]
+      },
+      "RegisterStats": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "const": "TSJ / WETLAND REGISTER"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "today": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "all_time": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "products": {
+            "type": "object",
+            "properties": {
+              "summary": {
+                "$ref": "#/components/schemas/RegisterCounts"
+              },
+              "habitats": {
+                "$ref": "#/components/schemas/RegisterCounts"
+              },
+              "revision": {
+                "$ref": "#/components/schemas/RegisterCounts"
+              }
+            },
+            "required": [
+              "summary",
+              "habitats",
+              "revision"
+            ]
+          },
+          "meaning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "day",
+          "today",
+          "all_time",
+          "products",
+          "meaning"
         ]
       }
     }
